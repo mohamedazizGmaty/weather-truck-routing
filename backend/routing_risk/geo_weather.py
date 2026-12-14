@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
 
 import requests
+from django.core.cache import cache
 
 from routing_risk.rules import (
     aggregate_route_risk,
@@ -24,6 +26,10 @@ from routing_risk.rules import (
 EARTH_RADIUS_MILES = 3958.7613
 METERS_PER_MILE = 1609.344
 HTTP_TIMEOUT_SECONDS = 15
+WEATHER_CACHE_TTL_SECONDS = 1800  # 30 minutes
+COORD_BUCKET_DECIMALS = 1  # ~0.1 deg (~5-7 miles) deduplication grid
+RATE_LIMIT_DEFAULT_BACKOFF_SECONDS = 1.5
+RATE_LIMIT_MAX_BACKOFF_SECONDS = 3.0
 
 OPEN_METEO_GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 NOMINATIM_GEOCODE_URL = "https://nominatim.openstreetmap.org/search"
@@ -41,6 +47,10 @@ class RoutingValidationError(ValueError):
 
 class RoutingServiceError(Exception):
     """Raised when an external geocoding, routing, or weather service fails."""
+
+    def __init__(self, message: str, status_code: int = 502) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 @dataclass(frozen=True)
@@ -396,52 +406,142 @@ def _lookup_hour_weather(
     return hourly_map[closest_dt]
 
 
+def _bucket_coord(lat: float, lon: float) -> tuple[float, float]:
+    """Bucket coordinates to ~0.1 deg (~5-7 mi) so nearby checkpoints share one lookup."""
+    return (
+        round(lat, COORD_BUCKET_DECIMALS),
+        round(lon, COORD_BUCKET_DECIMALS),
+    )
+
+
+def _weather_cache_key(
+    bucket: tuple[float, float], start_date: str, end_date: str
+) -> str:
+    return f"om_hourly:{bucket[0]:.1f}:{bucket[1]:.1f}:{start_date}:{end_date}"
+
+
+def _parse_retry_after(header_value: str | None) -> float:
+    if not header_value:
+        return RATE_LIMIT_DEFAULT_BACKOFF_SECONDS
+    try:
+        parsed = float(header_value.strip())
+    except ValueError:
+        return RATE_LIMIT_DEFAULT_BACKOFF_SECONDS
+    return max(0.5, min(RATE_LIMIT_MAX_BACKOFF_SECONDS, parsed))
+
+
+def _request_open_meteo_with_retry(params: dict[str, str]) -> Any:
+    """Query Open-Meteo with one short backoff retry on HTTP 429."""
+    for attempt in range(2):
+        try:
+            resp = requests.get(
+                OPEN_METEO_FORECAST_URL,
+                params=params,
+                timeout=HTTP_TIMEOUT_SECONDS,
+            )
+        except requests.RequestException as exc:
+            raise RoutingServiceError(
+                "Weather service is temporarily unavailable.",
+                status_code=502,
+            ) from exc
+
+        if resp.status_code == 429:
+            if attempt == 0:
+                time.sleep(_parse_retry_after(resp.headers.get("Retry-After")))
+                continue
+            raise RoutingServiceError(
+                "Weather forecast service is temporarily rate-limited. "
+                "Please retry in a few seconds.",
+                status_code=503,
+            )
+
+        if not resp.ok:
+            raise RoutingServiceError(
+                f"Weather service returned HTTP {resp.status_code}.",
+                status_code=502,
+            )
+
+        try:
+            return resp.json()
+        except ValueError as exc:
+            raise RoutingServiceError(
+                "Weather service returned invalid JSON.",
+                status_code=502,
+            ) from exc
+
+    raise RoutingServiceError(
+        "Weather forecast service is temporarily rate-limited.",
+        status_code=503,
+    )
+
+
 def fetch_hourly_weather_batch(
     points: list[tuple[float, float]],
     start_dt: datetime,
     end_dt: datetime,
 ) -> list[dict[datetime, tuple[float, float, float]]]:
-    """Fetch Open-Meteo hourly weather for multiple (lat, lon) points in batches."""
+    """Fetch Open-Meteo hourly weather with 0.1-deg deduplication, 30m TTL cache, and 429 retry."""
     if not points:
         return []
 
     start_date = start_dt.astimezone(timezone.utc).date().isoformat()
     end_date = end_dt.astimezone(timezone.utc).date().isoformat()
 
-    results: list[dict[datetime, tuple[float, float, float]]] = []
+    point_buckets = [_bucket_coord(lat, lon) for lat, lon in points]
+    bucket_maps: dict[tuple[float, float], dict[datetime, tuple[float, float, float]]] = {}
+    missing_buckets: list[tuple[float, float]] = []
+
+    for bucket in point_buckets:
+        if bucket in bucket_maps:
+            continue
+        cached = cache.get(_weather_cache_key(bucket, start_date, end_date))
+        if cached is not None:
+            bucket_maps[bucket] = cached
+        elif bucket not in missing_buckets:
+            missing_buckets.append(bucket)
+
     batch_size = 45
-    for i in range(0, len(points), batch_size):
-        chunk = points[i : i + batch_size]
-        lats = ",".join(f"{lat:.4f}" for lat, _ in chunk)
-        lons = ",".join(f"{lon:.4f}" for _, lon in chunk)
-        try:
-            resp = requests.get(
-                OPEN_METEO_FORECAST_URL,
-                params={
-                    "latitude": lats,
-                    "longitude": lons,
-                    "hourly": "wind_speed_10m,rain,snowfall",
-                    "timezone": "UTC",
-                    "start_date": start_date,
-                    "end_date": end_date,
-                },
-                timeout=HTTP_TIMEOUT_SECONDS,
-            )
-            resp.raise_for_status()
-            payload = resp.json()
-        except requests.RequestException as exc:
-            raise RoutingServiceError(f"Weather service error: {exc}") from exc
+    for i in range(0, len(missing_buckets), batch_size):
+        chunk = missing_buckets[i : i + batch_size]
+        lats = ",".join(f"{lat:.1f}" for lat, _ in chunk)
+        lons = ",".join(f"{lon:.1f}" for _, lon in chunk)
+        payload = _request_open_meteo_with_retry(
+            {
+                "latitude": lats,
+                "longitude": lons,
+                "hourly": "wind_speed_10m,rain,snowfall",
+                "timezone": "UTC",
+                "start_date": start_date,
+                "end_date": end_date,
+            }
+        )
 
         # Open-Meteo returns a dict for 1 point, or a list of dicts for >1 points
         if isinstance(payload, dict):
-            results.append(_parse_open_meteo_hourly(payload))
+            parsed_list = [_parse_open_meteo_hourly(payload)]
         elif isinstance(payload, list):
-            for item in payload:
-                results.append(_parse_open_meteo_hourly(item))
+            parsed_list = [_parse_open_meteo_hourly(item) for item in payload]
         else:
-            raise RoutingServiceError("Unexpected response format from weather service.")
+            raise RoutingServiceError(
+                "Unexpected response format from weather service.",
+                status_code=502,
+            )
 
-    return results
+        if len(parsed_list) != len(chunk):
+            raise RoutingServiceError(
+                "Weather service response count did not match requested locations.",
+                status_code=502,
+            )
+
+        for bucket, parsed_map in zip(chunk, parsed_list):
+            bucket_maps[bucket] = parsed_map
+            cache.set(
+                _weather_cache_key(bucket, start_date, end_date),
+                parsed_map,
+                timeout=WEATHER_CACHE_TTL_SECONDS,
+            )
+
+    return [bucket_maps[bucket] for bucket in point_buckets]
 
 
 def analyze_routes(

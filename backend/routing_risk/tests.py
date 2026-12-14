@@ -1,12 +1,15 @@
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+from django.core.cache import cache
 from django.test import SimpleTestCase
 from rest_framework.test import APIClient
 
 from routing_risk.geo_weather import (
     GeoPoint,
+    RoutingServiceError,
     _lookup_hour_weather,
+    fetch_hourly_weather_batch,
     sample_route_checkpoints,
 )
 from routing_risk.rules import (
@@ -380,3 +383,126 @@ class GeoWeatherAndEndpointTests(SimpleTestCase):
         # Route 1 has No Travel miles, so Route 2 (shorter of the two calm routes) wins
         self.assertEqual(body["recommended_route_id"], "route-2")
         self.assertIn("No Travel", body["recommendation_reason"])
+
+
+class WeatherBatchOptimizationTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def _mock_om_response(self, status_code=200, payload=None, headers=None):
+        resp = MagicMock()
+        resp.status_code = status_code
+        resp.ok = 200 <= status_code < 300
+        resp.headers = headers or {}
+        resp.json.return_value = payload
+        return resp
+
+    @patch("routing_risk.geo_weather.requests.get")
+    def test_coordinate_bucketing_deduplicates_and_caches(self, mock_get):
+        dep = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        end = dep + timedelta(hours=24)
+
+        # 3 points bucket to (41.9, -87.6), 1 point buckets to (41.3, -95.9)
+        points = [
+            (41.8781, -87.6298),
+            (41.8910, -87.6120),
+            (41.9100, -87.5900),
+            (41.2565, -95.9345),
+        ]
+        om_payload = [
+            {
+                "hourly": {
+                    "time": ["2026-12-14T12:00"],
+                    "wind_speed_10m": [16.09344],
+                    "rain": [0.0],
+                    "snowfall": [0.0],
+                }
+            },
+            {
+                "hourly": {
+                    "time": ["2026-12-14T12:00"],
+                    "wind_speed_10m": [32.18688],
+                    "rain": [0.0],
+                    "snowfall": [0.0],
+                }
+            },
+        ]
+        mock_get.return_value = self._mock_om_response(200, om_payload)
+
+        first = fetch_hourly_weather_batch(points, dep, end)
+        self.assertEqual(len(first), 4)
+        self.assertEqual(mock_get.call_count, 1)
+
+        sent_params = mock_get.call_args.kwargs["params"]
+        self.assertEqual(sent_params["latitude"], "41.9,41.3")
+        self.assertEqual(sent_params["longitude"], "-87.6,-95.9")
+        self.assertEqual(first[0][dep][0], 10.0)
+        self.assertEqual(first[2][dep][0], 10.0)
+        self.assertEqual(first[3][dep][0], 20.0)
+
+        # Second call with nearby coordinates in same buckets reuses cache (0 HTTP calls)
+        second = fetch_hourly_weather_batch([(41.88, -87.62), (41.26, -95.94)], dep, end)
+        self.assertEqual(mock_get.call_count, 1)
+        self.assertEqual(second[0][dep][0], 10.0)
+        self.assertEqual(second[1][dep][0], 20.0)
+
+    @patch("routing_risk.geo_weather.time.sleep")
+    @patch("routing_risk.geo_weather.requests.get")
+    def test_429_retries_once_then_succeeds(self, mock_get, mock_sleep):
+        dep = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        end = dep + timedelta(hours=12)
+
+        rate_limited = self._mock_om_response(429, headers={"Retry-After": "1"})
+        ok_resp = self._mock_om_response(
+            200,
+            {
+                "hourly": {
+                    "time": ["2026-12-14T12:00"],
+                    "wind_speed_10m": [16.09344],
+                    "rain": [0.0],
+                    "snowfall": [0.0],
+                }
+            },
+        )
+        mock_get.side_effect = [rate_limited, ok_resp]
+
+        res = fetch_hourly_weather_batch([(40.0, -90.0)], dep, end)
+        self.assertEqual(mock_get.call_count, 2)
+        mock_sleep.assert_called_once_with(1.0)
+        self.assertEqual(res[0][dep][0], 10.0)
+
+    @patch("routing_risk.geo_weather.time.sleep")
+    @patch("routing_risk.geo_weather.requests.get")
+    def test_persistent_429_raises_clean_503_without_raw_url(self, mock_get, mock_sleep):
+        dep = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        end = dep + timedelta(hours=12)
+        mock_get.return_value = self._mock_om_response(429)
+
+        with self.assertRaises(RoutingServiceError) as ctx:
+            fetch_hourly_weather_batch([(40.0, -90.0)], dep, end)
+
+        self.assertEqual(ctx.exception.status_code, 503)
+        self.assertNotIn("api.open-meteo.com", str(ctx.exception))
+        self.assertEqual(mock_get.call_count, 2)
+        mock_sleep.assert_called_once()
+
+    @patch("routing_risk.views.analyze_routes")
+    def test_endpoint_returns_503_on_rate_limit_error(self, mock_analyze):
+        mock_analyze.side_effect = RoutingServiceError(
+            "Weather forecast service is temporarily rate-limited.",
+            status_code=503,
+        )
+        client = APIClient()
+        resp = client.post(
+            "/api/routes/analyze/",
+            {
+                "origin": "Chicago, IL",
+                "destination": "Omaha, NE",
+                "departure_time": datetime.now(timezone.utc).isoformat(),
+                "load_weight_lbs": 35000,
+                "checkpoint_interval_miles": 25,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 503)
+        self.assertIn("rate-limited", resp.json()["error"])

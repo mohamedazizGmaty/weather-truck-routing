@@ -48,7 +48,7 @@ def analyze_route_view(request):
     except RoutingServiceError as exc:
         return Response(
             {"error": str(exc)},
-            status=status.HTTP_502_BAD_GATEWAY,
+            status=exc.status_code,
         )
     except Exception as exc:  # pragma: no cover - defensive fallback
         return Response(
