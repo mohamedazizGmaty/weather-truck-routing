@@ -144,3 +144,34 @@ input[type="range"].spotter-slider::-moz-range-thumb {
   border: 2px solid var(--bg-surface);
   cursor: pointer;
 }
+
+/* Sleek pill scrollbar matching Spotter Labs theme (no arrow buttons) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--brand-teal) var(--bg-nested);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-nested);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--brand-teal);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-teal-hover);
+}
