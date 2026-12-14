@@ -4,6 +4,7 @@ import { ForecastSlider } from "./components/ForecastSlider";
 import { RecommendationPanel } from "./components/RecommendationPanel";
 import { RouteForm } from "./components/RouteForm";
 import { RouteMap } from "./components/RouteMap";
+import { RulesInfoModal } from "./components/RulesInfoModal";
 import { SpotterLogo } from "./components/SpotterLogo";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { useTheme } from "./hooks/useTheme";
@@ -21,6 +22,7 @@ export function App() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState<boolean>(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const handleAnalyze = async (request: RouteAnalyzeRequest) => {
@@ -135,17 +137,31 @@ export function App() {
                 boxShadow: "var(--shadow-card)",
               }}
             >
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex items-center justify-between gap-2">
                 <h2
                   className="text-[11px] font-bold uppercase tracking-wider"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   Trip Parameters
                 </h2>
-                <span
-                  className="h-1.5 w-6 rounded-full"
-                  style={{ backgroundColor: "var(--brand-coral)" }}
-                />
+                <button
+                  type="button"
+                  onClick={() => setRulesModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition hover:opacity-90"
+                  style={{
+                    backgroundColor: "var(--brand-teal-soft)",
+                    borderColor: "var(--brand-teal)",
+                    color: "var(--brand-teal)",
+                  }}
+                >
+                  <span
+                    className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                    style={{ backgroundColor: "var(--brand-teal)" }}
+                  >
+                    i
+                  </span>
+                  How Rules Work
+                </button>
               </div>
               <RouteForm onSubmit={handleAnalyze} isLoading={isLoading} />
             </section>
@@ -262,6 +278,11 @@ export function App() {
           )}
         </section>
       </main>
+
+      <RulesInfoModal
+        isOpen={rulesModalOpen}
+        onClose={() => setRulesModalOpen(false)}
+      />
     </div>
   );
 }
