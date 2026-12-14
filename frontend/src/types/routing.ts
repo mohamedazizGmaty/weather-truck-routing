@@ -78,6 +78,7 @@ export interface RouteAnalysisResponse {
   ranking_policy: string;
   routes: RouteOption[];
   heatmap_slices: HeatmapSlice[];
+  weather_notice?: string | null;
 }
 
 export interface RouteAnalyzeRequest {

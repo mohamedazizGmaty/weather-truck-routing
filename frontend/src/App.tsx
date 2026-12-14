@@ -169,6 +169,19 @@ export function App() {
               </div>
             )}
 
+            {analysis?.weather_notice && (
+              <div
+                className="rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+                style={{
+                  backgroundColor: "rgba(245, 158, 11, 0.14)",
+                  borderColor: "rgba(245, 158, 11, 0.45)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                {analysis.weather_notice}
+              </div>
+            )}
+
             {analysis && (
               <section
                 className="rounded-2xl border p-4"

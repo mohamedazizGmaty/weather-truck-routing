@@ -486,6 +486,39 @@ class WeatherBatchOptimizationTests(SimpleTestCase):
         self.assertEqual(mock_get.call_count, 2)
         mock_sleep.assert_called_once()
 
+    @patch("routing_risk.geo_weather.time.sleep")
+    @patch("routing_risk.geo_weather.requests.get")
+    def test_persistent_429_uses_fallback_cache_with_notice(self, mock_get, mock_sleep):
+        dep = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        end1 = dep + timedelta(hours=12)
+        end2 = dep + timedelta(hours=48)
+
+        ok_resp = self._mock_om_response(
+            200,
+            {
+                "hourly": {
+                    "time": ["2026-12-14T12:00"],
+                    "wind_speed_10m": [24.14016],  # 15 mph
+                    "rain": [0.0],
+                    "snowfall": [0.0],
+                }
+            },
+        )
+        rate_limited = self._mock_om_response(429)
+        mock_get.side_effect = [ok_resp, rate_limited, rate_limited]
+
+        # First call populates both 30m primary cache (for end1) and 12h fallback cache
+        initial = fetch_hourly_weather_batch([(40.0, -90.0)], dep, end1)
+        self.assertIsNone(initial.weather_notice)
+        self.assertEqual(initial[0][dep][0], 15.0)
+
+        # Different date range misses 30m primary cache, hits 429, and falls back to 12h cache
+        fallback_res = fetch_hourly_weather_batch([(40.0, -90.0)], dep, end2)
+        self.assertIsNotNone(fallback_res.weather_notice)
+        self.assertIn("rate-limiting", fallback_res.weather_notice)
+        self.assertEqual(fallback_res[0][dep][0], 15.0)
+        mock_sleep.assert_called_once()
+
     @patch("routing_risk.views.analyze_routes")
     def test_endpoint_returns_503_on_rate_limit_error(self, mock_analyze):
         mock_analyze.side_effect = RoutingServiceError(
