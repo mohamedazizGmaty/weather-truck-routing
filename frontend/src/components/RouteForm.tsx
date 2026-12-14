@@ -75,8 +75,14 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
     });
   };
 
+  const inputStyle: React.CSSProperties = {
+    backgroundColor: "var(--bg-nested)",
+    borderColor: "var(--border-subtle)",
+    color: "var(--text-primary)",
+  };
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-3.5">
       <div className="flex flex-wrap gap-1.5">
         {PRESET_CORRIDORS.map((preset) => (
           <button
@@ -87,7 +93,12 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
               setDestination(preset.destination);
               setLoadWeight(String(preset.weight));
             }}
-            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100"
+            className="rounded-md border px-2 py-1 text-[11px] font-medium transition hover:opacity-90"
+            style={{
+              backgroundColor: "var(--bg-nested)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-secondary)",
+            }}
           >
             {preset.label}
           </button>
@@ -98,7 +109,8 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
         <div>
           <label
             htmlFor="origin-input"
-            className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
           >
             Origin
           </label>
@@ -108,14 +120,16 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
             value={origin}
             onChange={(e) => setOrigin(e.target.value)}
             placeholder="e.g. Chicago, IL or 41.88, -87.63"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+            style={inputStyle}
+            className="w-full rounded-lg border px-3 py-2 text-sm focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[var(--brand-teal-soft)] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="destination-input"
-            className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
           >
             Destination
           </label>
@@ -125,14 +139,16 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
             placeholder="e.g. Omaha, NE or 41.26, -95.93"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+            style={inputStyle}
+            className="w-full rounded-lg border px-3 py-2 text-sm focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[var(--brand-teal-soft)] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="departure-input"
-            className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
           >
             Departure Date &amp; Time
           </label>
@@ -141,7 +157,8 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
             type="datetime-local"
             value={departureLocal}
             onChange={(e) => setDepartureLocal(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+            style={inputStyle}
+            className="w-full rounded-lg border px-3 py-2 text-sm focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[var(--brand-teal-soft)] focus:outline-none"
           />
         </div>
 
@@ -149,11 +166,15 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
           <div className="mb-1 flex items-center justify-between">
             <label
               htmlFor="weight-input"
-              className="text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="text-[11px] font-semibold uppercase tracking-wider"
+              style={{ color: "var(--text-secondary)" }}
             >
               Load Weight (lb)
             </label>
-            <span className="text-[11px] text-slate-500">
+            <span
+              className="text-[11px]"
+              style={{ color: "var(--text-muted)" }}
+            >
               Rules trigger &gt;30k &amp; &gt;40k lb
             </span>
           </div>
@@ -165,51 +186,86 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
             step={500}
             value={loadWeight}
             onChange={(e) => setLoadWeight(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+            style={inputStyle}
+            className="w-full rounded-lg border px-3 py-2 text-sm focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[var(--brand-teal-soft)] focus:outline-none"
           />
           <div className="mt-1.5 flex gap-1.5">
-            {[22000, 35000, 45000].map((w) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() => setLoadWeight(String(w))}
-                className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
-                  Number(loadWeight) === w
-                    ? "bg-slate-800 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {(w / 1000).toFixed(0)}k lb
-              </button>
-            ))}
+            {[22000, 35000, 45000].map((w) => {
+              const active = Number(loadWeight) === w;
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => setLoadWeight(String(w))}
+                  className="rounded-md border px-2.5 py-0.5 text-[11px] font-semibold transition"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: "var(--brand-teal)",
+                          borderColor: "var(--brand-teal)",
+                          color: "#ffffff",
+                        }
+                      : {
+                          backgroundColor: "var(--bg-nested)",
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--text-secondary)",
+                        }
+                  }
+                >
+                  {(w / 1000).toFixed(0)}k lb
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div>
-          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <span
+            className="mb-1 block text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
+          >
             Checkpoint Interval
           </span>
           <div className="grid grid-cols-3 gap-2">
-            {([10, 25, 50] as const).map((val) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setIntervalMiles(val)}
-                className={`rounded-lg border py-2 text-xs font-semibold transition ${
-                  intervalMiles === val
-                    ? "border-blue-600 bg-blue-600 text-white shadow-xs"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                {val} mi
-              </button>
-            ))}
+            {([10, 25, 50] as const).map((val) => {
+              const active = intervalMiles === val;
+              return (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setIntervalMiles(val)}
+                  className="rounded-lg border py-2 text-xs font-semibold transition"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: "var(--brand-teal)",
+                          borderColor: "var(--brand-teal)",
+                          color: "#ffffff",
+                        }
+                      : {
+                          backgroundColor: "var(--bg-nested)",
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--text-secondary)",
+                        }
+                  }
+                >
+                  {val} mi
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
       {formError && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+        <p
+          className="rounded-lg border px-3 py-2 text-xs font-medium"
+          style={{
+            backgroundColor: "var(--brand-coral-soft)",
+            borderColor: "var(--brand-coral)",
+            color: "var(--brand-coral)",
+          }}
+        >
           {formError}
         </p>
       )}
@@ -217,7 +273,10 @@ export const RouteForm: React.FC<RouteFormProps> = ({ onSubmit, isLoading }) => 
       <button
         type="submit"
         disabled={isLoading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+        style={{
+          backgroundColor: "var(--brand-coral)",
+        }}
       >
         {isLoading ? (
           <>

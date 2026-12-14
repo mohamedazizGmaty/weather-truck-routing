@@ -4,18 +4,23 @@ import { ForecastSlider } from "./components/ForecastSlider";
 import { RecommendationPanel } from "./components/RecommendationPanel";
 import { RouteForm } from "./components/RouteForm";
 import { RouteMap } from "./components/RouteMap";
+import { SpotterLogo } from "./components/SpotterLogo";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { useTheme } from "./hooks/useTheme";
 import type {
   RouteAnalysisResponse,
   RouteAnalyzeRequest,
 } from "./types/routing";
 
 export function App() {
+  const { preference, resolvedTheme, setPreference } = useTheme();
   const [analysis, setAnalysis] = useState<RouteAnalysisResponse | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string>("");
   const [hourOffset, setHourOffset] = useState<number>(0);
   const [showHeatmap, setShowHeatmap] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [railCollapsed, setRailCollapsed] = useState<boolean>(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const handleAnalyze = async (request: RouteAnalyzeRequest) => {
@@ -44,63 +49,144 @@ export function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100 text-slate-900 lg:h-screen lg:overflow-hidden">
-      {/* Header */}
-      <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 py-3 shadow-xs">
+    <div
+      className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"
+      style={{
+        backgroundColor: "var(--bg-canvas)",
+        color: "var(--text-primary)",
+      }}
+    >
+      {/* Top Command Bar */}
+      <header
+        className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 sm:px-5"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-subtle)",
+          boxShadow: "var(--shadow-card)",
+        }}
+      >
+        <SpotterLogo />
+
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-sm font-black text-white">
-            WT
-          </div>
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-slate-900">
-              Weather-Aware Truck Routing
-            </h1>
-            <p className="text-xs text-slate-500">
-              3-corridor hazard scoring · load-weight wind overrides · 0–48h forecast heatmap
-            </p>
-          </div>
+          {analysis ? (
+            <div
+              className="hidden items-center gap-2 rounded-lg border px-3 py-1 text-xs md:flex"
+              style={{
+                backgroundColor: "var(--bg-nested)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: "var(--brand-teal)" }}
+              />
+              <span className="font-semibold">
+                {analysis.origin.label} → {analysis.destination.label}
+              </span>
+              <span style={{ color: "var(--text-secondary)" }}>
+                · {analysis.checkpoint_interval_miles} mi ·{" "}
+                {analysis.load_weight_lbs.toLocaleString()} lb
+              </span>
+            </div>
+          ) : (
+            <div
+              className="hidden items-center gap-2 rounded-lg border px-3 py-1 text-xs md:flex"
+              style={{
+                backgroundColor: "var(--bg-nested)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: "var(--brand-mint)" }}
+              />
+              Ready for Corridor Analysis
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setRailCollapsed((v) => !v)}
+            className="hidden rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition lg:inline-flex"
+            style={{
+              backgroundColor: "var(--bg-nested)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {railCollapsed ? "Show Controls" : "Expand Map"}
+          </button>
+
+          <ThemeToggle preference={preference} onChange={setPreference} />
         </div>
-        {analysis && (
-          <div className="hidden text-right text-xs text-slate-600 sm:block">
-            <div className="font-semibold text-slate-800">
-              {analysis.origin.label} → {analysis.destination.label}
-            </div>
-            <div>
-              {analysis.checkpoint_interval_miles} mi checkpoints ·{" "}
-              {analysis.load_weight_lbs.toLocaleString()} lb load
-            </div>
-          </div>
-        )}
       </header>
 
-      {/* Main Content */}
+      {/* Main Workspace */}
       <main className="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:overflow-hidden">
-        {/* Left Sidebar: Form + Recommendation + Route Summaries */}
-        <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-[410px] lg:overflow-y-auto lg:pr-1">
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Trip Parameters
-            </h2>
-            <RouteForm onSubmit={handleAnalyze} isLoading={isLoading} />
-          </section>
-
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-800 shadow-xs">
-              <div className="font-bold">Analysis Error</div>
-              <div className="mt-1">{error}</div>
-            </div>
-          )}
-
-          {analysis && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <RecommendationPanel
-                analysis={analysis}
-                selectedRouteId={selectedRouteId}
-                onSelectRoute={setSelectedRouteId}
-              />
+        {/* Left Dispatch & Route Control Rail */}
+        {!railCollapsed && (
+          <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-[410px] lg:overflow-y-auto lg:pr-1">
+            <section
+              className="rounded-2xl border p-4"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--border-subtle)",
+                boxShadow: "var(--shadow-card)",
+              }}
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <h2
+                  className="text-[11px] font-bold uppercase tracking-wider"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Trip Parameters
+                </h2>
+                <span
+                  className="h-1.5 w-6 rounded-full"
+                  style={{ backgroundColor: "var(--brand-coral)" }}
+                />
+              </div>
+              <RouteForm onSubmit={handleAnalyze} isLoading={isLoading} />
             </section>
-          )}
-        </aside>
+
+            {error && (
+              <div
+                className="rounded-xl border p-3.5 text-xs font-medium"
+                style={{
+                  backgroundColor: "var(--brand-coral-soft)",
+                  borderColor: "var(--brand-coral)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <div
+                  className="font-bold"
+                  style={{ color: "var(--brand-coral)" }}
+                >
+                  Analysis Error
+                </div>
+                <div className="mt-1">{error}</div>
+              </div>
+            )}
+
+            {analysis && (
+              <section
+                className="rounded-2xl border p-4"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                  boxShadow: "var(--shadow-card)",
+                }}
+              >
+                <RecommendationPanel
+                  analysis={analysis}
+                  selectedRouteId={selectedRouteId}
+                  onSelectRoute={setSelectedRouteId}
+                />
+              </section>
+            )}
+          </aside>
+        )}
 
         {/* Right Area: Interactive Map + 0-48h Slider */}
         <section className="relative flex min-h-[480px] flex-1 flex-col lg:min-h-0">
@@ -110,6 +196,7 @@ export function App() {
             onSelectRoute={setSelectedRouteId}
             hourOffset={hourOffset}
             showHeatmap={showHeatmap}
+            theme={resolvedTheme}
           />
 
           {analysis && analysis.heatmap_slices.length > 0 && (
@@ -126,14 +213,36 @@ export function App() {
 
           {!analysis && !isLoading && (
             <div className="pointer-events-none absolute inset-0 z-[350] flex items-center justify-center p-6">
-              <div className="max-w-md rounded-2xl border border-slate-200/90 bg-white/95 p-5 text-center shadow-xl backdrop-blur-sm">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Ready to Evaluate Truck Routes
+              <div
+                className="max-w-md rounded-2xl border p-5 text-center backdrop-blur-md"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-strong)",
+                  boxShadow: "var(--shadow-float)",
+                }}
+              >
+                <div
+                  className="mx-auto mb-2 inline-flex rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider"
+                  style={{
+                    backgroundColor: "var(--brand-teal-soft)",
+                    color: "var(--brand-teal)",
+                  }}
+                >
+                  Spotter Dispatch Ready
+                </div>
+                <h2
+                  className="text-sm font-bold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  Evaluate 3 Corridors Against Hourly Weather
                 </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                <p
+                  className="mt-1.5 text-xs leading-relaxed"
+                  style={{ color: "var(--text-secondary)" }}
+                >
                   Enter an origin, destination, departure time, load weight, and
-                  checkpoint interval to compare 3 routes with hourly weather risk
-                  and a 0–48 hour corridor heatmap.
+                  checkpoint interval to compare 3 routes with load-weight wind
+                  overrides and a 0–48 hour corridor heatmap.
                 </p>
               </div>
             </div>

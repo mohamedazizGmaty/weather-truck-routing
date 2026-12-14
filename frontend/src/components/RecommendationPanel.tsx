@@ -16,20 +16,47 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
   return (
     <div className="space-y-3">
       {/* Recommendation Banner */}
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 p-3.5 shadow-xs">
+      <div
+        className="rounded-xl border p-3.5"
+        style={{
+          backgroundColor: "var(--brand-teal-soft)",
+          borderColor: "var(--brand-teal)",
+        }}
+      >
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
-            <span className="h-2 w-2 rounded-full bg-emerald-600" />
+          <span
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider"
+            style={{ color: "var(--brand-teal)" }}
+          >
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: "var(--brand-teal)" }}
+            />
             Recommended Route
           </span>
-          <span className="text-[11px] font-medium text-emerald-700">
-            Load: {analysis.load_weight_lbs.toLocaleString()} lb
+          <span
+            className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {analysis.load_weight_lbs.toLocaleString()} lb
           </span>
         </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-emerald-950">
+        <p
+          className="mt-2 text-xs leading-relaxed"
+          style={{ color: "var(--text-primary)" }}
+        >
           {analysis.recommendation_reason}
         </p>
-        <p className="mt-2 border-t border-emerald-200/80 pt-1.5 text-[11px] text-emerald-800/90">
+        <p
+          className="mt-2 border-t pt-1.5 text-[11px]"
+          style={{
+            borderColor: "var(--border-subtle)",
+            color: "var(--text-secondary)",
+          }}
+        >
           {analysis.ranking_policy}
         </p>
       </div>
@@ -37,10 +64,15 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
       {/* 3-Route Comparison Cards */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+          <h3
+            className="text-[11px] font-bold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
+          >
             Route Comparison ({analysis.routes.length})
           </h3>
-          <span className="text-[11px] text-slate-400">Click a route to inspect</span>
+          <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+            Click a route to inspect
+          </span>
         </div>
 
         {analysis.routes.map((route: RouteOption) => {
@@ -52,34 +84,74 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
               key={route.id}
               type="button"
               onClick={() => onSelectRoute(route.id)}
-              className={`w-full rounded-xl border p-3 text-left transition ${
-                isSelected
-                  ? "border-blue-600 bg-blue-50/60 ring-2 ring-blue-500/20"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
-              }`}
+              className="w-full rounded-xl border p-3 text-left transition"
+              style={{
+                backgroundColor: isSelected
+                  ? "var(--bg-nested)"
+                  : "var(--bg-surface)",
+                borderColor: isSelected
+                  ? "var(--brand-teal)"
+                  : "var(--border-subtle)",
+                boxShadow: isSelected
+                  ? "0 0 0 1px var(--brand-teal)"
+                  : "none",
+              }}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
+                    <span
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                      style={{
+                        backgroundColor: route.is_recommended
+                          ? "var(--brand-teal)"
+                          : "var(--text-muted)",
+                      }}
+                    >
                       {route.rank}
                     </span>
-                    <span className="truncate text-sm font-semibold text-slate-900">
+                    <span
+                      className="truncate text-sm font-semibold"
+                      style={{ color: "var(--text-primary)" }}
+                    >
                       {route.name}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     {route.is_recommended && (
-                      <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-white"
+                        style={{ backgroundColor: "var(--brand-teal)" }}
+                      >
                         Recommended
                       </span>
                     )}
+                    {isSelected && (
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                        style={{
+                          backgroundColor: "var(--brand-mint-soft)",
+                          color: "var(--text-primary)",
+                        }}
+                      >
+                        Selected
+                      </span>
+                    )}
                     {route.is_synthesized && (
-                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+                        style={{
+                          backgroundColor: "var(--bg-nested)",
+                          color: "var(--text-secondary)",
+                        }}
+                      >
                         Waypoint Detour
                       </span>
                     )}
-                    <span className="text-xs text-slate-600">
+                    <span
+                      className="text-xs"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
                       {route.distance_miles.toFixed(1)} mi ·{" "}
                       {formatDuration(route.duration_minutes)}
                     </span>
@@ -93,42 +165,90 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                 </span>
               </div>
 
-              <div className="mt-2.5 grid grid-cols-4 gap-1.5 border-t border-slate-100 pt-2 text-center">
-                <div className="rounded bg-slate-50 px-1 py-1">
-                  <div className="text-[10px] font-medium text-slate-500">No Travel</div>
+              <div
+                className="mt-2.5 grid grid-cols-4 gap-1.5 border-t pt-2 text-center"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                <div
+                  className="rounded px-1 py-1"
+                  style={{ backgroundColor: "var(--bg-nested)" }}
+                >
                   <div
-                    className={`text-xs font-bold ${
-                      route.summary.no_travel_miles > 0
-                        ? "text-purple-700"
-                        : "text-slate-700"
-                    }`}
+                    className="text-[10px] font-medium"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    No Travel
+                  </div>
+                  <div
+                    className="text-xs font-bold"
+                    style={{
+                      color:
+                        route.summary.no_travel_miles > 0
+                          ? "#FB7185"
+                          : "var(--text-primary)",
+                    }}
                   >
                     {route.summary.no_travel_miles} mi
                   </div>
                 </div>
-                <div className="rounded bg-slate-50 px-1 py-1">
-                  <div className="text-[10px] font-medium text-slate-500">Severe</div>
+                <div
+                  className="rounded px-1 py-1"
+                  style={{ backgroundColor: "var(--bg-nested)" }}
+                >
                   <div
-                    className={`text-xs font-bold ${
-                      route.summary.severe_miles > 0 ? "text-red-600" : "text-slate-700"
-                    }`}
+                    className="text-[10px] font-medium"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Severe
+                  </div>
+                  <div
+                    className="text-xs font-bold"
+                    style={{
+                      color:
+                        route.summary.severe_miles > 0
+                          ? "var(--brand-coral)"
+                          : "var(--text-primary)",
+                    }}
                   >
                     {route.summary.severe_miles} mi
                   </div>
                 </div>
-                <div className="rounded bg-slate-50 px-1 py-1">
-                  <div className="text-[10px] font-medium text-slate-500">High</div>
+                <div
+                  className="rounded px-1 py-1"
+                  style={{ backgroundColor: "var(--bg-nested)" }}
+                >
                   <div
-                    className={`text-xs font-bold ${
-                      route.summary.high_miles > 0 ? "text-orange-600" : "text-slate-700"
-                    }`}
+                    className="text-[10px] font-medium"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    High
+                  </div>
+                  <div
+                    className="text-xs font-bold"
+                    style={{
+                      color:
+                        route.summary.high_miles > 0
+                          ? "#F97316"
+                          : "var(--text-primary)",
+                    }}
                   >
                     {route.summary.high_miles} mi
                   </div>
                 </div>
-                <div className="rounded bg-slate-50 px-1 py-1">
-                  <div className="text-[10px] font-medium text-slate-500">Avg Risk</div>
-                  <div className="text-xs font-bold text-slate-800">
+                <div
+                  className="rounded px-1 py-1"
+                  style={{ backgroundColor: "var(--bg-nested)" }}
+                >
+                  <div
+                    className="text-[10px] font-medium"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Avg Risk
+                  </div>
+                  <div
+                    className="text-xs font-bold"
+                    style={{ color: "var(--text-primary)" }}
+                  >
                     {route.summary.avg_risk_score.toFixed(2)}
                   </div>
                 </div>

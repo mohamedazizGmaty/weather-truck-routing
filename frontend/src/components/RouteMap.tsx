@@ -8,6 +8,7 @@ import {
   TileLayer,
   useMap,
 } from "react-leaflet";
+import type { ResolvedTheme } from "../hooks/useTheme";
 import type {
   Checkpoint,
   HeatmapPoint,
@@ -27,14 +28,15 @@ interface RouteMapProps {
   onSelectRoute: (routeId: string) => void;
   hourOffset: number;
   showHeatmap: boolean;
+  theme: ResolvedTheme;
 }
 
 const HEATMAP_RGBA: Record<number, [number, number, number, number]> = {
-  1: [16, 185, 129, 0.28], // Low - emerald
-  2: [245, 158, 11, 0.45], // Moderate - amber
-  3: [249, 115, 22, 0.58], // High - orange
-  4: [239, 68, 68, 0.72], // Severe - red
-  5: [147, 51, 234, 0.84], // No Travel - purple
+  1: [0, 148, 142, 0.28], // Low - Spotter Teal
+  2: [245, 158, 11, 0.45], // Moderate - Amber
+  3: [249, 115, 22, 0.58], // High - Orange
+  4: [255, 84, 104, 0.72], // Severe - Spotter Coral
+  5: [217, 27, 92, 0.85], // No Travel - Crimson Alert
 };
 
 const drawHeatmapCanvas = (
@@ -177,7 +179,8 @@ const StaticRoutesAndCheckpoints: React.FC<{
   routes: RouteOption[];
   selectedRouteId: string;
   onSelectRoute: (routeId: string) => void;
-}> = React.memo(({ routes, selectedRouteId, onSelectRoute }) => {
+  theme: ResolvedTheme;
+}> = React.memo(({ routes, selectedRouteId, onSelectRoute, theme }) => {
   // Render unselected routes first, then selected route on top
   const orderedRoutes = useMemo(() => {
     return [...routes].sort((a, b) => {
@@ -194,16 +197,21 @@ const StaticRoutesAndCheckpoints: React.FC<{
     [routes, selectedRouteId]
   );
 
+  const selectedColor = theme === "dark" ? "#38BDF8" : "#0284C7";
+  const recommendedColor = theme === "dark" ? "#00B8B0" : "#007B76";
+  const altColor = theme === "dark" ? "#64748B" : "#64748B";
+  const markerBorder = theme === "dark" ? "#071322" : "#0F172A";
+
   return (
     <>
       {orderedRoutes.map((route) => {
         const isSelected = route.id === selectedRouteId;
         const isRecommended = route.is_recommended;
         const strokeColor = isSelected
-          ? "#2563eb"
+          ? selectedColor
           : isRecommended
-            ? "#059669"
-            : "#64748b";
+            ? recommendedColor
+            : altColor;
 
         return (
           <Polyline
@@ -221,12 +229,12 @@ const StaticRoutesAndCheckpoints: React.FC<{
           >
             <Popup>
               <div className="min-w-[200px] space-y-1 text-xs">
-                <div className="font-bold text-slate-900">{route.name}</div>
-                <div className="text-slate-600">
+                <div className="font-bold">{route.name}</div>
+                <div style={{ color: "var(--text-secondary)" }}>
                   {route.distance_miles.toFixed(1)} mi ·{" "}
                   {formatDuration(route.duration_minutes)}
                 </div>
-                <div className="pt-1 text-slate-700">
+                <div className="pt-1">
                   No Travel: <b>{route.summary.no_travel_miles} mi</b> · Severe:{" "}
                   <b>{route.summary.severe_miles} mi</b> · High:{" "}
                   <b>{route.summary.high_miles} mi</b>
@@ -246,16 +254,16 @@ const StaticRoutesAndCheckpoints: React.FC<{
             center={[cp.lat, cp.lon]}
             radius={cp.is_origin || cp.is_destination ? 8 : 6}
             pathOptions={{
-              color: "#0f172a",
+              color: markerBorder,
               weight: 1.5,
               fillColor: color,
               fillOpacity: 0.95,
             }}
           >
             <Popup>
-              <div className="min-w-[230px] space-y-1.5 text-xs text-slate-800">
+              <div className="min-w-[235px] space-y-1.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-slate-900">
+                  <span className="font-bold">
                     {cp.is_origin
                       ? "Origin (Mile 0)"
                       : cp.is_destination
@@ -271,7 +279,10 @@ const StaticRoutesAndCheckpoints: React.FC<{
                   </span>
                 </div>
 
-                <div className="text-[11px] text-slate-600">
+                <div
+                  className="text-[11px]"
+                  style={{ color: "var(--text-secondary)" }}
+                >
                   <div>
                     ETA: <b>{formatTimestamp(cp.eta_iso)}</b> (+
                     {cp.hours_from_departure.toFixed(1)}h)
@@ -279,23 +290,44 @@ const StaticRoutesAndCheckpoints: React.FC<{
                   <div>Segment: {cp.segment_miles} mi</div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1 rounded bg-slate-50 p-1.5 text-center">
+                <div
+                  className="grid grid-cols-3 gap-1 rounded p-1.5 text-center"
+                  style={{ backgroundColor: "var(--bg-nested)" }}
+                >
                   <div>
-                    <div className="text-[10px] text-slate-500">Wind</div>
+                    <div
+                      className="text-[10px]"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Wind
+                    </div>
                     <div className="font-semibold">{cp.wind_mph} mph</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-slate-500">Rain</div>
+                    <div
+                      className="text-[10px]"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Rain
+                    </div>
                     <div className="font-semibold">{cp.rain_in_hr} in/h</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-slate-500">Snow</div>
+                    <div
+                      className="text-[10px]"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Snow
+                    </div>
                     <div className="font-semibold">{cp.snow_in_hr} in/h</div>
                   </div>
                 </div>
 
                 {cp.risk_drivers.length > 0 && (
-                  <div className="text-[11px] text-slate-600">
+                  <div
+                    className="text-[11px]"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
                     Drivers:{" "}
                     <span className="font-semibold capitalize">
                       {cp.risk_drivers.join(", ")}
@@ -304,7 +336,14 @@ const StaticRoutesAndCheckpoints: React.FC<{
                 )}
 
                 {cp.load_rule_triggered && (
-                  <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900">
+                  <div
+                    className="rounded border px-2 py-1 text-[11px] font-medium"
+                    style={{
+                      backgroundColor: "var(--brand-coral-soft)",
+                      borderColor: "var(--brand-coral)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
                     {cp.load_rule_triggered}
                   </div>
                 )}
@@ -325,6 +364,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   onSelectRoute,
   hourOffset,
   showHeatmap,
+  theme,
 }) => {
   const activeSlicePoints = useMemo(() => {
     if (!analysis || !analysis.heatmap_slices.length) return [];
@@ -334,18 +374,26 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     );
   }, [analysis, hourOffset]);
 
+  const tileUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const tileAttribution =
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm">
+    <div
+      className="relative h-full w-full overflow-hidden rounded-2xl border"
+      style={{
+        backgroundColor: "var(--bg-nested)",
+        borderColor: "var(--border-subtle)",
+        boxShadow: "var(--shadow-card)",
+      }}
+    >
       <MapContainer
         center={[39.8283, -98.5795]}
         zoom={4}
         className="h-full w-full"
         preferCanvas={true}
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        <TileLayer attribution={tileAttribution} url={tileUrl} />
 
         {analysis && (
           <>
@@ -358,14 +406,25 @@ export const RouteMap: React.FC<RouteMapProps> = ({
               routes={analysis.routes}
               selectedRouteId={selectedRouteId}
               onSelectRoute={onSelectRoute}
+              theme={theme}
             />
           </>
         )}
       </MapContainer>
 
       {/* Risk & Route Legend */}
-      <div className="pointer-events-auto absolute top-3 right-3 z-[400] rounded-xl border border-slate-200 bg-white/95 p-2.5 text-[11px] shadow-md backdrop-blur-sm">
-        <div className="mb-1.5 font-bold uppercase tracking-wide text-slate-600">
+      <div
+        className="pointer-events-auto absolute top-3 right-3 z-[400] rounded-xl border p-3 text-[11px] backdrop-blur-md"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-strong)",
+          boxShadow: "var(--shadow-float)",
+        }}
+      >
+        <div
+          className="mb-1.5 text-[10px] font-bold uppercase tracking-wider"
+          style={{ color: "var(--text-secondary)" }}
+        >
           Risk Severity
         </div>
         <div className="space-y-1">
@@ -376,18 +435,39 @@ export const RouteMap: React.FC<RouteMapProps> = ({
                   className="inline-block h-2.5 w-2.5 rounded-full"
                   style={{ backgroundColor: RISK_COLORS[level] }}
                 />
-                <span className="font-medium text-slate-700">{level}</span>
+                <span
+                  className="font-medium"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {level}
+                </span>
               </div>
             )
           )}
         </div>
-        <div className="mt-2 border-t border-slate-200 pt-1.5 space-y-1 text-[10px] text-slate-600">
+        <div
+          className="mt-2 space-y-1 border-t pt-1.5 text-[10px]"
+          style={{
+            borderColor: "var(--border-subtle)",
+            color: "var(--text-secondary)",
+          }}
+        >
           <div className="flex items-center gap-1.5">
-            <span className="inline-block h-1 w-4 rounded bg-blue-600" />
+            <span
+              className="inline-block h-1 w-4 rounded"
+              style={{
+                backgroundColor: theme === "dark" ? "#38BDF8" : "#0284C7",
+              }}
+            />
             Selected Route
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="inline-block h-1 w-4 rounded bg-emerald-600" />
+            <span
+              className="inline-block h-1 w-4 rounded"
+              style={{
+                backgroundColor: theme === "dark" ? "#00B8B0" : "#007B76",
+              }}
+            />
             Recommended
           </div>
           <div className="flex items-center gap-1.5">

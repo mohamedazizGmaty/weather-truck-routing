@@ -30,22 +30,40 @@ export const ForecastSlider: React.FC<ForecastSliderProps> = ({
   const activeSlice = slices[hourOffset] || slices[0];
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-sm">
+    <div
+      className="rounded-xl border px-4 py-3 backdrop-blur-md"
+      style={{
+        backgroundColor: "var(--bg-surface)",
+        borderColor: "var(--border-strong)",
+        boxShadow: "var(--shadow-float)",
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsPlaying((p) => !p)}
-            className="inline-flex h-7 items-center gap-1 rounded-md bg-slate-900 px-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-white transition hover:opacity-95"
+            style={{
+              backgroundColor: isPlaying
+                ? "var(--brand-coral)"
+                : "var(--brand-teal)",
+            }}
           >
             {isPlaying ? "Pause" : "Play 48h"}
           </button>
           <div>
-            <span className="text-xs font-bold text-slate-900">
+            <span
+              className="text-xs font-bold"
+              style={{ color: "var(--text-primary)" }}
+            >
               Corridor Forecast: +{hourOffset}h
             </span>
             {activeSlice && (
-              <span className="ml-2 text-xs text-slate-500">
+              <span
+                className="ml-2 text-xs"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 ({formatTimestamp(activeSlice.timestamp)})
               </span>
             )}
@@ -55,26 +73,45 @@ export const ForecastSlider: React.FC<ForecastSliderProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onChangeHour(Math.max(0, hourOffset - 1))}
+            onClick={() => {
+              setIsPlaying(false);
+              onChangeHour((h) => Math.max(0, h - 1));
+            }}
             disabled={hourOffset === 0}
-            className="rounded border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="rounded border px-2 py-0.5 text-xs font-semibold transition disabled:opacity-40"
+            style={{
+              backgroundColor: "var(--bg-nested)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
           >
             -1h
           </button>
           <button
             type="button"
-            onClick={() => onChangeHour(Math.min(48, hourOffset + 1))}
+            onClick={() => {
+              setIsPlaying(false);
+              onChangeHour((h) => Math.min(48, h + 1));
+            }}
             disabled={hourOffset === 48}
-            className="rounded border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="rounded border px-2 py-0.5 text-xs font-semibold transition disabled:opacity-40"
+            style={{
+              backgroundColor: "var(--bg-nested)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
           >
             +1h
           </button>
-          <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
+          <label
+            className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
+            style={{ color: "var(--text-primary)" }}
+          >
             <input
               type="checkbox"
               checked={showHeatmap}
               onChange={onToggleHeatmap}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              className="h-3.5 w-3.5 rounded accent-[var(--brand-teal)]"
             />
             Heatmap
           </label>
@@ -82,7 +119,12 @@ export const ForecastSlider: React.FC<ForecastSliderProps> = ({
       </div>
 
       <div className="mt-2.5 flex items-center gap-3">
-        <span className="text-[11px] font-semibold text-slate-500">0h</span>
+        <span
+          className="text-[11px] font-semibold"
+          style={{ color: "var(--text-muted)" }}
+        >
+          0h
+        </span>
         <input
           type="range"
           min={0}
@@ -94,9 +136,14 @@ export const ForecastSlider: React.FC<ForecastSliderProps> = ({
             onChangeHour(Number(e.target.value));
           }}
           aria-label="0 to 48 hour forecast offset"
-          className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600"
+          className="spotter-slider w-full cursor-pointer"
         />
-        <span className="text-[11px] font-semibold text-slate-500">48h</span>
+        <span
+          className="text-[11px] font-semibold"
+          style={{ color: "var(--text-muted)" }}
+        >
+          48h
+        </span>
       </div>
     </div>
   );
