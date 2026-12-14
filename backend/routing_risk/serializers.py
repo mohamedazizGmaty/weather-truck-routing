@@ -1,7 +1,10 @@
 """DRF serializers for route analysis requests."""
 
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 from rest_framework import serializers
+
+MAX_FORECAST_DAYS_AHEAD = 14
+MAX_PAST_DAYS = 90
 
 
 class RouteAnalyzeRequestSerializer(serializers.Serializer):
@@ -22,6 +25,19 @@ class RouteAnalyzeRequestSerializer(serializers.Serializer):
         return value.strip()
 
     def validate_departure_time(self, value):
-        if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
+        utc_dt = (
+            value.replace(tzinfo=timezone.utc)
+            if value.tzinfo is None
+            else value.astimezone(timezone.utc)
+        )
+        now_utc = datetime.now(timezone.utc)
+        if utc_dt > now_utc + timedelta(days=MAX_FORECAST_DAYS_AHEAD):
+            raise serializers.ValidationError(
+                f"Departure time must be within {MAX_FORECAST_DAYS_AHEAD} days from now "
+                "to fit Open-Meteo's 16-day forecast window (including the 48h corridor heatmap)."
+            )
+        if utc_dt < now_utc - timedelta(days=MAX_PAST_DAYS):
+            raise serializers.ValidationError(
+                f"Departure time cannot be more than {MAX_PAST_DAYS} days in the past."
+            )
+        return utc_dt

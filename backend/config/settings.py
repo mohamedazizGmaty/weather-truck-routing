@@ -70,8 +70,6 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
-ROUTING_API_KEY = os.getenv("ROUTING_API_KEY", "")
-
 ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [

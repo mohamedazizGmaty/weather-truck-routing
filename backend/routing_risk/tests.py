@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -258,6 +258,61 @@ class GeoWeatherAndEndpointTests(SimpleTestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 400)
+
+    def test_analyze_endpoint_rejects_out_of_range_departure_dates(self):
+        client = APIClient()
+        too_far = (datetime.now(timezone.utc) + timedelta(days=20)).isoformat()
+        resp_future = client.post(
+            "/api/routes/analyze/",
+            {
+                "origin": "Chicago, IL",
+                "destination": "Omaha, NE",
+                "departure_time": too_far,
+                "load_weight_lbs": 35000,
+                "checkpoint_interval_miles": 25,
+            },
+            format="json",
+        )
+        self.assertEqual(resp_future.status_code, 400)
+        self.assertIn("departure_time", resp_future.json()["details"])
+
+        too_old = (datetime.now(timezone.utc) - timedelta(days=100)).isoformat()
+        resp_past = client.post(
+            "/api/routes/analyze/",
+            {
+                "origin": "Chicago, IL",
+                "destination": "Omaha, NE",
+                "departure_time": too_old,
+                "load_weight_lbs": 35000,
+                "checkpoint_interval_miles": 25,
+            },
+            format="json",
+        )
+        self.assertEqual(resp_past.status_code, 400)
+        self.assertIn("departure_time", resp_past.json()["details"])
+
+    @patch("routing_risk.geo_weather.geocode_location")
+    def test_analyze_endpoint_rejects_identical_origin_and_destination(
+        self, mock_geocode
+    ):
+        mock_geocode.side_effect = [
+            GeoPoint(41.8781, -87.6298, "Chicago, IL, US"),
+            GeoPoint(41.8785, -87.6301, "Chicago, IL, US"),
+        ]
+        client = APIClient()
+        resp = client.post(
+            "/api/routes/analyze/",
+            {
+                "origin": "Chicago, IL",
+                "destination": "Chicago, IL",
+                "departure_time": datetime.now(timezone.utc).isoformat(),
+                "load_weight_lbs": 35000,
+                "checkpoint_interval_miles": 25,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("identical", resp.json()["error"])
 
     @patch("routing_risk.geo_weather.fetch_hourly_weather_batch")
     @patch("routing_risk.geo_weather.fetch_three_routes")

@@ -4,7 +4,11 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from routing_risk.geo_weather import RoutingServiceError, analyze_routes
+from routing_risk.geo_weather import (
+    RoutingServiceError,
+    RoutingValidationError,
+    analyze_routes,
+)
 from routing_risk.serializers import RouteAnalyzeRequestSerializer
 
 
@@ -35,6 +39,11 @@ def analyze_route_view(request):
             departure_dt=data["departure_time"],
             load_weight_lbs=data["load_weight_lbs"],
             interval_miles=int(data["checkpoint_interval_miles"]),
+        )
+    except RoutingValidationError as exc:
+        return Response(
+            {"error": str(exc)},
+            status=status.HTTP_400_BAD_REQUEST,
         )
     except RoutingServiceError as exc:
         return Response(

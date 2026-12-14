@@ -5,7 +5,7 @@ import { formatTimestamp } from "../utils/riskStyles";
 interface ForecastSliderProps {
   slices: HeatmapSlice[];
   hourOffset: number;
-  onChangeHour: (hour: number) => void;
+  onChangeHour: React.Dispatch<React.SetStateAction<number>>;
   showHeatmap: boolean;
   onToggleHeatmap: () => void;
 }
@@ -22,10 +22,10 @@ export const ForecastSlider: React.FC<ForecastSliderProps> = ({
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
-      onChangeHour((hourOffset + 1) % 49);
+      onChangeHour((prev) => (prev + 1) % 49);
     }, 350);
     return () => window.clearInterval(timer);
-  }, [isPlaying, hourOffset, onChangeHour]);
+  }, [isPlaying, onChangeHour]);
 
   const activeSlice = slices[hourOffset] || slices[0];
 

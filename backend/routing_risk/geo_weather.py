@@ -6,6 +6,7 @@ import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 
 import requests
@@ -33,7 +34,9 @@ _COORD_RE = re.compile(
     r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$"
 )
 
-_GEOCODE_CACHE: dict[str, "GeoPoint"] = {}
+
+class RoutingValidationError(ValueError):
+    """Raised when resolved route inputs are invalid (e.g. identical origin/destination)."""
 
 
 class RoutingServiceError(Exception):
@@ -66,20 +69,18 @@ def geocode_location(query: str) -> GeoPoint:
     cleaned = query.strip()
     if not cleaned:
         raise RoutingServiceError("Location query cannot be empty.")
+    return _geocode_location_cached(cleaned.lower(), cleaned)
 
-    cache_key = cleaned.lower()
-    if cache_key in _GEOCODE_CACHE:
-        return _GEOCODE_CACHE[cache_key]
 
+@lru_cache(maxsize=256)
+def _geocode_location_cached(_cache_key: str, cleaned: str) -> GeoPoint:
     coord_match = _COORD_RE.match(cleaned)
     if coord_match:
         lat = float(coord_match.group(1))
         lon = float(coord_match.group(2))
         if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
             raise RoutingServiceError(f"Coordinates out of range: {cleaned}")
-        pt = GeoPoint(lat=lat, lon=lon, label=f"{lat:.4f}, {lon:.4f}")
-        _GEOCODE_CACHE[cache_key] = pt
-        return pt
+        return GeoPoint(lat=lat, lon=lon, label=f"{lat:.4f}, {lon:.4f}")
 
     # Primary: Open-Meteo Geocoding API
     try:
@@ -94,13 +95,11 @@ def geocode_location(query: str) -> GeoPoint:
                 top = results[0]
                 parts = [top.get("name"), top.get("admin1"), top.get("country_code")]
                 label = ", ".join(p for p in parts if p)
-                pt = GeoPoint(
+                return GeoPoint(
                     lat=float(top["latitude"]),
                     lon=float(top["longitude"]),
                     label=label or cleaned,
                 )
-                _GEOCODE_CACHE[cache_key] = pt
-                return pt
     except requests.RequestException:
         pass
 
@@ -116,13 +115,11 @@ def geocode_location(query: str) -> GeoPoint:
         results = resp.json()
         if results:
             top = results[0]
-            pt = GeoPoint(
+            return GeoPoint(
                 lat=float(top["lat"]),
                 lon=float(top["lon"]),
                 label=top.get("display_name", cleaned),
             )
-            _GEOCODE_CACHE[cache_key] = pt
-            return pt
     except requests.RequestException as exc:
         raise RoutingServiceError(
             f"Geocoding service failed for '{cleaned}': {exc}"
@@ -458,6 +455,12 @@ def analyze_routes(
     departure_utc = departure_dt.astimezone(timezone.utc)
     origin = geocode_location(origin_query)
     destination = geocode_location(destination_query)
+
+    if haversine_miles(origin.lat, origin.lon, destination.lat, destination.lon) < 1.0:
+        raise RoutingValidationError(
+            "Origin and destination resolve to the same or near-identical location "
+            "(< 1 mile apart). Please enter distinct locations."
+        )
 
     raw_routes = fetch_three_routes(origin, destination)
 
